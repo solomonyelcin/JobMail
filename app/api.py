@@ -390,6 +390,10 @@ def update_application(app_id):
 @login_required
 def delete_application(app_id):
     c = conn()
+    if request.args.get("ignore") == "1":  # "not a job application": forget its emails for good
+        for r in c.all("SELECT id, gmail_id FROM emails WHERE application_id=?", (app_id,)):
+            c.execute("INSERT INTO ignored_messages (gmail_id) VALUES (?) ON CONFLICT DO NOTHING", (r["gmail_id"],))
+            c.execute("DELETE FROM emails WHERE id=?", (r["id"],))
     c.execute("UPDATE emails SET application_id=NULL WHERE application_id=?", (app_id,))
     c.execute("DELETE FROM applications WHERE id=?", (app_id,))
     c.commit()

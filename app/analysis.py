@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import ai
 from .classify import STATUS_BY_CATEGORY
+from .jobfilter import is_job_mail
 from .sync import set_meta, upsert_application
 
 
@@ -58,7 +59,7 @@ def analyze_pending(db, cfg, limit):
             company = res["company"] or r["company"]
             role = res["role"] or r["role"]
             app_id = None
-            if cat in STATUS_BY_CATEGORY and company:
+            if cat in STATUS_BY_CATEGORY and company and is_job_mail(cat, r["subject"], r["sender"], r["snippet"], r["body_text"]):
                 app_id = upsert_application(conn, company, role, STATUS_BY_CATEGORY[cat], r["received_at"])
             conn.execute(
                 "UPDATE emails SET category=?, company=?, role=?, application_id=?, ai_summary=?, fit_score=?,"

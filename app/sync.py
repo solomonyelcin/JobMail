@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from .classify import STATUS_BY_CATEGORY, classify, extract_company, extract_role
 from .gmail import build_query
+from .jobfilter import is_job_mail
 
 
 def now_iso():
@@ -81,7 +82,7 @@ def run_sync(db, gmail, days, batch, ai_enabled=False):
             company = extract_company(m["sender"], m["subject"])
             role = extract_role(m["subject"], m["body_text"])
             app_id = None
-            if cat in STATUS_BY_CATEGORY and company:
+            if cat in STATUS_BY_CATEGORY and company and is_job_mail(cat, m["subject"], m["sender"], m["snippet"], m["body_text"]):
                 app_id = upsert_application(conn, company, role, STATUS_BY_CATEGORY[cat], m["received_at"])
             conn.execute(
                 "INSERT INTO emails (gmail_id, thread_id, subject, sender, sender_email, snippet, body_text,"
@@ -144,7 +145,7 @@ def reclassify_all(db):
                 company = extract_company(r["sender"], r["subject"])
                 role = extract_role(r["subject"], r["body_text"])
             app_id = None
-            if cat in STATUS_BY_CATEGORY and company:
+            if cat in STATUS_BY_CATEGORY and company and is_job_mail(cat, r["subject"], r["sender"], r["snippet"], r["body_text"]):
                 app_id = upsert_application(conn, company, role, STATUS_BY_CATEGORY[cat], r["received_at"])
             conn.execute("UPDATE emails SET category=?, company=?, role=?, application_id=? WHERE id=?",
                          (cat, company, role, app_id, r["id"]))

@@ -8,7 +8,7 @@ const SH_COLS = [
   { k: "jd", t: "Job description", cls: "jd", nosort: true }, { k: "applied_on", t: "Applied on", cls: "nowrap", date: true },
   { k: "status", t: "Status", cls: "nowrap" }, { k: "location", t: "Location" }, { k: "work_mode", t: "Mode", cls: "nowrap" },
   { k: "source", t: "Source" }, { k: "next_date", t: "Next date", cls: "nowrap", date: true },
-  { k: "last_activity", t: "Last update", cls: "nowrap", date: true }, { k: "fit", t: "Fit", cls: "nowrap" }, { k: "emails", t: "Emails", cls: "nowrap" },
+  { k: "last_activity", t: "Last update", cls: "nowrap", date: true }, { k: "fit", t: "Fit", cls: "nowrap" }, { k: "emails", t: "Emails", cls: "nowrap" }, { k: "x", t: "", nosort: true, cls: "nowrap" },
 ];
 Object.assign(S, { sheetRows: [], sheetSort: { k: "applied_on", desc: true }, sheetReq: 0 });
 
@@ -55,7 +55,15 @@ function renderSheet() {
         else td.append(el("span", "sub", "Not in the emails"));
       } else if (c.k === "applied_on") { td.append(el("div", "", fmtDate(r.applied_on + "T12:00:00")), el("div", "sub", r.date_basis)); }
       else if (c.date) td.textContent = r[c.k] ? fmtDate(r[c.k] + "T12:00:00") : "";
-      else if (c.k === "fit") td.textContent = r.fit == null ? "" : String(r.fit);
+      else if (c.k === "x") {
+        const b = el("button", "btn small", "Not a job"); b.title = "This is not a job application: remove it and ignore its emails";
+        b.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          if (!confirm(`Remove "${r.company}" from your applications and ignore its emails?`)) return;
+          try { await api("DELETE", "/api/applications/" + r.id + "?ignore=1"); toast("Removed", "ok"); loadSheet(); loadStats(); } catch (_) { toast("Could not remove it", "error"); }
+        });
+        td.append(b);
+      } else if (c.k === "fit") td.textContent = r.fit == null ? "" : String(r.fit);
       else td.textContent = r[c.k] == null ? "" : String(r[c.k]);
       row.append(td);
     });
