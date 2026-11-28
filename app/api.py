@@ -8,7 +8,7 @@ from functools import wraps
 import requests
 from flask import Blueprint, Response, current_app, g, jsonify, redirect, request, session
 
-from . import ai, gmail
+from . import ai, gmail, sheet
 from .sync import get_meta, now_iso, norm, run_sync, set_meta
 
 bp = Blueprint("api", __name__)
@@ -140,6 +140,10 @@ def sync():
         c.execute("DELETE FROM seen_messages")
         set_meta(c, "needs_rescan", "1")
         c.commit()
+    if get_meta(c, "synced_days") != str(cfg("SYNC_DAYS")):  # the look-back window changed: read the new range once
+        c.execute("DELETE FROM seen_messages")
+        set_meta(c, "needs_rescan", "1")
+        c.commit()
     rescanning = get_meta(c, "needs_rescan") == "1"
     if "days" not in body and not body.get("full") and not rescanning and acct["last_sync_at"]:
         # incremental sync: only look back to just before the previous successful sync (fast)
@@ -163,6 +167,8 @@ def sync():
     if result["remaining"] == 0:
         c.execute("UPDATE accounts SET last_sync_at=? WHERE id=?", (now_iso(), acct["id"]))
         set_meta(c, "needs_rescan", "0")
+        if days >= cfg("SYNC_DAYS"):
+            set_meta(c, "synced_days", str(cfg("SYNC_DAYS")))
         c.commit()
     return jsonify(result)
 
@@ -289,6 +295,33 @@ def export_csv():
                     r["first_seen_at"], r["last_activity_at"], _csv_safe(r["notes"])])
     return Response(out.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": "attachment; filename=jobmail-applications.csv"})
+
+
+def _sheet_args():
+    a = request.args
+    try:
+        days = max(1, min(int(a.get("days", sheet.DEFAULT_DAYS)), 730))
+    except ValueError:
+        days = sheet.DEFAULT_DAYS
+    rows = sheet.build_rows(conn(), days)
+    return sheet.filter_rows(rows, a.get("q", ""), a.get("status", ""), a.get("from", ""), a.get("to", ""),
+                             a.get("mode", ""), a.get("jd") == "1")
+
+
+@bp.get("/api/sheet")
+@login_required
+def sheet_json():
+    rows = _sheet_args()
+    return jsonify(items=rows, columns=[{"key": k, "title": t} for k, t, _ in sheet.COLUMNS])
+
+
+@bp.get("/api/sheet.xlsx")
+@login_required
+def sheet_xlsx():
+    data = sheet.to_xlsx(_sheet_args())
+    name = "smartmail-job-applications-" + datetime.now(timezone.utc).strftime("%Y-%m-%d") + ".xlsx"
+    return Response(data, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename={name}", "Cache-Control": "no-store"})
 
 
 @bp.post("/api/applications")

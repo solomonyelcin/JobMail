@@ -286,14 +286,14 @@ function showLogin(msg) {
 }
 
 // ---------- views ----------
-const VIEW_TYPE = { actions: "actions", dashboard: "dashboard", inbox: "emails", unread: "emails", matches: "matches", board: "apps", list: "apps", profile: "profile" };
+const VIEW_TYPE = { actions: "actions", dashboard: "dashboard", inbox: "emails", unread: "emails", matches: "matches", board: "apps", list: "apps", sheet: "sheet", profile: "profile" };
 const viewType = (k) => (k.startsWith("label:") ? "emails" : VIEW_TYPE[k] || "dashboard");
 function setView(key, load = true) {
   if (/^(bank|personal):/.test(key)) return wsSetView(key, load);
   if (S.ws !== "job") wsEnter("job");
   S.view = key; const type = viewType(key);
   S.unreadOnly = key === "unread"; S.emailCat = key.startsWith("label:") ? key.slice(6) : "";
-  ["actions", "dashboard", "emails", "matches", "apps", "profile"].forEach((t) => $(t + "View").classList.toggle("hidden", t !== type));
+  ["actions", "dashboard", "emails", "matches", "apps", "sheet", "profile"].forEach((t) => $(t + "View").classList.toggle("hidden", t !== type));
   $("bankView").classList.add("hidden"); $("personalView").classList.add("hidden");
   $("boardView").classList.toggle("hidden", key !== "board"); $("listView").classList.toggle("hidden", key !== "list");
   $("segBoard").classList.toggle("active", key === "board"); $("segList").classList.toggle("active", key === "list");
@@ -303,12 +303,13 @@ function setView(key, load = true) {
   $("q").placeholder = type === "apps" ? "Search applications…" : "Search job emails…";
   closeEmailPane(); placePane(); $("content").scrollTop = 0;
   if (!load) return;
-  ({ actions: loadActions, dashboard: loadDashboard, emails: () => loadEmails(true), matches: loadMatches, apps: loadApps, profile: loadProfile })[type]();
+  ({ actions: loadActions, dashboard: loadDashboard, emails: () => loadEmails(true), matches: loadMatches, apps: loadApps, sheet: loadSheet, profile: loadProfile })[type]();
 }
 function refreshAll() {
   if (S.ws !== "job") return wsRefresh();
   const t = viewType(S.view), jobs = [loadStats()];
   if (t === "apps") jobs.push(loadApps());
+  if (t === "sheet") jobs.push(loadSheet());
   if (t === "emails" && S.emailPage === 1) jobs.push(loadEmails(true));
   if (t === "matches") jobs.push(loadMatches());
   if (t === "actions") jobs.push(loadActions());
@@ -788,7 +789,7 @@ $("resumeDelete").addEventListener("click", async () => {
   await api("DELETE", "/api/resume"); toast("Resume removed"); loadProfile();
 });
 $("reanalyzeBtn").addEventListener("click", () => { S.aiWarned = {}; runAnalysis({ reanalyze: true, retry: true }); });
-$("rescanBtn").addEventListener("click", () => { toast("Rescanning the last 3 months…"); sync({ rescan: true }); });
+$("rescanBtn").addEventListener("click", () => { toast("Rescanning the last 6 months…"); sync({ rescan: true }); });
 async function testAI() {
   const box = $("aiTestResult"), btn = $("aiTestBtn"); btn.disabled = true;
   box.classList.remove("hidden"); box.replaceChildren(el("div", "test-line", "Testing the AI connection…"));
@@ -941,7 +942,7 @@ $("tourBtn").addEventListener("click", startTour);
 const onSearch = debounce(() => {
   if (S.ws !== "job") return wsSearch();
   const t = viewType(S.view);
-  if (t === "emails") loadEmails(true); else if (t === "apps") loadApps(); else setView("inbox");
+  if (t === "emails") loadEmails(true); else if (t === "apps") loadApps(); else if (t === "sheet") { $("shQ").value = $("q").value; loadSheet(); } else setView("inbox");
 });
 $("q").addEventListener("input", onSearch);
 $("q").addEventListener("keydown", (e) => { if (e.key === "Escape") { $("q").value = ""; $("q").blur(); onSearch(); } });
