@@ -22,7 +22,7 @@ def load_config(overrides=None):
         "AI_MODEL": os.environ.get("AI_MODEL", "").strip(),
         "AI_COMPOSE_MODEL": os.environ.get("AI_COMPOSE_MODEL", "").strip(),
         "AI_BATCH": int(os.environ.get("AI_BATCH", "20")),
-        "SYNC_DAYS": int(os.environ.get("SYNC_DAYS", "90")),
+        "SYNC_DAYS": int(os.environ.get("SYNC_DAYS", "183")),
         "SYNC_BATCH": int(os.environ.get("SYNC_BATCH", "100")),
         "SESSION_COOKIE_SECURE": base_url.startswith("https://"),
         "SESSION_COOKIE_HTTPONLY": True,

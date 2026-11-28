@@ -137,7 +137,7 @@ After deploying the banking update: open Banking, press Sync once, then **Re-ana
 | `/healthz` returns 500 | Check `DATABASE_URL` and that Neon is reachable; see Render logs. |
 | "Re-connect Google" shown / draft fails with a permission message | Add the `gmail.compose` scope in Google Cloud (section 9, step 3), then sign out and in again. |
 | AI features missing | No AI key (`GEMINI_API_KEY`, `GROQ_API_KEY` or `ANTHROPIC_API_KEY`) is set on Render. |
-| Fewer emails than expected | Use Profile > **Rescan last 3 months**. Only the last 90 days are read. |
+| Fewer emails than expected | Use Profile > **Rescan last 6 months**. Only the last 183 days (`SYNC_DAYS`) are read. After an update that changes this window, the next sync re-reads the new range once by itself. |
 | Deploy job skipped | `RENDER_DEPLOY_HOOK_URL` secret is not set (step 6). |
 | Login loop on phone | `BASE_URL` must be the exact `https://` URL you open, not `http://`. |
 
