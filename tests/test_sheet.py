@@ -105,7 +105,8 @@ def test_sheet_hides_non_applications_and_uses_genuine_status(app, auth_client):
               " VALUES ('pz','Unfortunately we are out of pizza','Pizza <deals@pizza.com>','deals@pizza.com','sorry',?,'rejected','Pizza',?)", (ts(3), junk))
     acme = c.one("SELECT id FROM applications WHERE company='Acme'")["id"]
     c.execute("INSERT INTO emails (gmail_id, subject, sender, sender_email, body_text, received_at, category, company, application_id)"
-              " VALUES ('ac2','Unfortunately 50% off','Acme <newsletter@acme.com>','newsletter@acme.com','sale',?,'rejected','Acme',?)", (ts(1), acme))
+              " VALUES ('ac2',?,'Acme <newsletter@acme.com>','newsletter@acme.com','sale',?,'rejected','Acme',?)",
+              ("Unfortunately 50% off", ts(1), acme))
     c.commit()
     c.close()
     items = auth_client.get("/api/sheet").get_json()["items"]

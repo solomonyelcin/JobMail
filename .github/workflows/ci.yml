@@ -38,7 +38,7 @@ jobs:
       - name: Run tests
         env:
           TEST_DATABASE_URL: ${{ matrix.db == 'postgres' && 'postgresql://jobmail:jobmail@localhost:5432/jobmail_test' || 'sqlite:///:memory:' }}
-        run: python -m pytest -v -o faulthandler_timeout=60 -x
+        run: python -m pytest -q
 
   docker:
     name: Docker image builds
