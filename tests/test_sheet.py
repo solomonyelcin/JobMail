@@ -71,8 +71,11 @@ def test_window_change_triggers_one_full_rescan(app, auth_client):
     c.execute("UPDATE meta SET value='90' WHERE key='synced_days'")
     c.commit()
     r = auth_client.post("/api/sync", json={}).get_json()
-    while r["remaining"]:
+    for _ in range(12):  # bounded: a restarting rescan would never reach remaining == 0
+        if not r["remaining"]:
+            break
         r = auth_client.post("/api/sync", json={}).get_json()
+    assert r["remaining"] == 0
     assert c.one("SELECT value FROM meta WHERE key='synced_days'")["value"] == str(app.config["SYNC_DAYS"])
     c.close()
 
@@ -119,3 +122,15 @@ def test_not_a_job_removes_and_ignores_emails(app, auth_client):
     assert c.one("SELECT COUNT(*) AS n FROM emails WHERE application_id=?", (aid,))["n"] == 0
     c.close()
     assert aid not in [r["id"] for r in auth_client.get("/api/sheet").get_json()["items"]]
+
+
+def test_first_sync_finishes_in_batches(app, auth_client):
+    """A changed look-back window triggers ONE rescan; it must not restart on every batch."""
+    n, r = 0, {"remaining": 1}
+    while r["remaining"] and n < 12:
+        r = auth_client.post("/api/sync", json={}).get_json()
+        n += 1
+    assert r["remaining"] == 0 and n < 12
+    c = app.extensions["jobmail_db"].connect()
+    assert c.one("SELECT value FROM meta WHERE key='synced_days'")["value"] == str(app.config["SYNC_DAYS"])
+    c.close()

@@ -140,7 +140,8 @@ def sync():
         c.execute("DELETE FROM seen_messages")
         set_meta(c, "needs_rescan", "1")
         c.commit()
-    if get_meta(c, "synced_days") != str(cfg("SYNC_DAYS")):  # the look-back window changed: read the new range once
+    if get_meta(c, "synced_days") != str(cfg("SYNC_DAYS")) and get_meta(c, "needs_rescan") != "1":
+        # the look-back window changed: read the new range once (flag set once, not on every batch)
         c.execute("DELETE FROM seen_messages")
         set_meta(c, "needs_rescan", "1")
         c.commit()
