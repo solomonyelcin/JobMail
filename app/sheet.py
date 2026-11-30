@@ -5,6 +5,8 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from . import jobinfo
+from .classify import STATUS_BY_CATEGORY
+from .jobfilter import is_job_mail, sane_company
 
 DEFAULT_DAYS = 183  # about 6 months
 JD_CATEGORIES = ("opening", "recruiter", "applied", "assessment", "interview", "offer")
@@ -41,15 +43,20 @@ def _pick_jd(emails):
 def build_rows(conn, days=DEFAULT_DAYS, now=None):
     now = now or datetime.now(timezone.utc).replace(tzinfo=None)
     cutoff = (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    apps = conn.all("SELECT id, company, role, status, notes, source, first_seen_at, last_activity_at FROM applications"
+    apps = conn.all("SELECT id, company, role, status, status_locked, notes, source, first_seen_at, last_activity_at FROM applications"
                     " WHERE last_activity_at >= ? ORDER BY last_activity_at DESC", (cutoff,))
     by_app = {}
-    for e in conn.all("SELECT application_id, subject, sender, sender_email, body_text, received_at, category, fit_score"
+    for e in conn.all("SELECT application_id, subject, sender, sender_email, snippet, body_text, received_at, category, fit_score"
                       " FROM emails WHERE application_id IS NOT NULL ORDER BY received_at"):
-        by_app.setdefault(e["application_id"], []).append(e)
+        if is_job_mail(e["category"], e["subject"], e["sender"], e["snippet"], e["body_text"]):  # drop look-alikes
+            by_app.setdefault(e["application_id"], []).append(e)
     rows = []
     for a in apps:
         emails = by_app.get(a["id"], [])
+        if a["source"] != "manual" and (not emails or not sane_company(a["company"])):
+            continue  # only newsletters, alerts or other non-application mail: not a real application
+        if emails and a["source"] != "manual" and not a["status_locked"]:
+            a = dict(a, status=STATUS_BY_CATEGORY[emails[-1]["category"]])  # status from genuine mail only
         applied = [e for e in emails if e["category"] == "applied"]
         if applied:
             on, basis = _day(applied[0]["received_at"]), "Application confirmation"

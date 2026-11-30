@@ -140,7 +140,8 @@ def sync():
         c.execute("DELETE FROM seen_messages")
         set_meta(c, "needs_rescan", "1")
         c.commit()
-    if get_meta(c, "synced_days") != str(cfg("SYNC_DAYS")):  # the look-back window changed: read the new range once
+    if get_meta(c, "synced_days") != str(cfg("SYNC_DAYS")) and get_meta(c, "needs_rescan") != "1":
+        # the look-back window changed: read the new range once (flag set once, not on every batch)
         c.execute("DELETE FROM seen_messages")
         set_meta(c, "needs_rescan", "1")
         c.commit()
@@ -390,6 +391,10 @@ def update_application(app_id):
 @login_required
 def delete_application(app_id):
     c = conn()
+    if request.args.get("ignore") == "1":  # "not a job application": forget its emails for good
+        for r in c.all("SELECT id, gmail_id FROM emails WHERE application_id=?", (app_id,)):
+            c.execute("INSERT INTO ignored_messages (gmail_id) VALUES (?) ON CONFLICT DO NOTHING", (r["gmail_id"],))
+            c.execute("DELETE FROM emails WHERE id=?", (r["id"],))
     c.execute("UPDATE emails SET application_id=NULL WHERE application_id=?", (app_id,))
     c.execute("DELETE FROM applications WHERE id=?", (app_id,))
     c.commit()
